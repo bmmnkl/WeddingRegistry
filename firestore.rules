@@ -1,0 +1,368 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasVerifiedEmail() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.size() <= 160;
+    }
+
+    function normalizedEmailKey() {
+      return request.auth.token.email.lower().replace('[^a-z0-9]', '_');
+    }
+
+    function isOwner() {
+      return hasVerifiedEmail() && request.auth.token.email.lower() == 'sanjchandru1508@gmail.com';
+    }
+
+    function isApprovedFamily() {
+      return isOwner() || (
+        hasVerifiedEmail() &&
+        exists(/databases/$(database)/documents/collaborators/$(normalizedEmailKey()))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidPalette(p) {
+      return p is map
+        && p.keys().hasAll(['primaryHex', 'secondaryHex', 'accentHex', 'surfaceHex', 'inkHex'])
+        && p.keys().hasOnly(['primaryHex', 'secondaryHex', 'accentHex', 'surfaceHex', 'inkHex'])
+        && p.primaryHex is string && p.primaryHex.size() == 7 && p.primaryHex.matches('^#[0-9a-fA-F]{6}$')
+        && p.secondaryHex is string && p.secondaryHex.size() == 7 && p.secondaryHex.matches('^#[0-9a-fA-F]{6}$')
+        && p.accentHex is string && p.accentHex.size() == 7 && p.accentHex.matches('^#[0-9a-fA-F]{6}$')
+        && p.surfaceHex is string && p.surfaceHex.size() == 7 && p.surfaceHex.matches('^#[0-9a-fA-F]{6}$')
+        && p.inkHex is string && p.inkHex.size() == 7 && p.inkHex.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidWeddingConfig(d) {
+      return d.keys().hasAll([
+          'coupleNames', 'weddingDate', 'dateDisplay', 'locationDisplay',
+          'headline', 'venueName', 'venueAddress', 'targetTotalBudget',
+          'publishTheme', 'activePalette', 'themeKeywords', 'scheduleItems', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'coupleNames', 'weddingDate', 'dateDisplay', 'locationDisplay',
+          'headline', 'storyIntro', 'venueName', 'venueAddress', 'venueNotes',
+          'travelInfo', 'dressCode', 'targetTotalBudget', 'publishTheme',
+          'activePalette', 'themeKeywords', 'scheduleItems', 'updatedAt'
+        ])
+        && d.coupleNames is string && d.coupleNames.size() >= 2 && d.coupleNames.size() <= 120
+        && d.weddingDate is string && d.weddingDate.size() >= 4 && d.weddingDate.size() <= 40
+        && d.dateDisplay is string && d.dateDisplay.size() >= 4 && d.dateDisplay.size() <= 80
+        && d.locationDisplay is string && d.locationDisplay.size() >= 2 && d.locationDisplay.size() <= 120
+        && d.headline is string && d.headline.size() >= 2 && d.headline.size() <= 180
+        && (!('storyIntro' in d) || (d.storyIntro is string && d.storyIntro.size() <= 2000))
+        && d.venueName is string && d.venueName.size() >= 2 && d.venueName.size() <= 140
+        && d.venueAddress is string && d.venueAddress.size() >= 2 && d.venueAddress.size() <= 240
+        && (!('venueNotes' in d) || (d.venueNotes is string && d.venueNotes.size() <= 1200))
+        && (!('travelInfo' in d) || (d.travelInfo is string && d.travelInfo.size() <= 2000))
+        && (!('dressCode' in d) || (d.dressCode is string && d.dressCode.size() <= 240))
+        && d.targetTotalBudget is number && d.targetTotalBudget >= 0 && d.targetTotalBudget <= 10000000
+        && d.publishTheme is bool
+        && isValidPalette(d.activePalette)
+        && d.themeKeywords is list && d.themeKeywords.size() <= 8
+        && (d.themeKeywords.size() == 0 || (d.themeKeywords[0] is string && d.themeKeywords[0].size() <= 40))
+        && d.scheduleItems is list && d.scheduleItems.size() <= 12
+        && (d.scheduleItems.size() == 0 || d.scheduleItems[0] is map)
+        && d.updatedAt == request.time;
+    }
+
+    function isValidVisionItem(d) {
+      return d.keys().hasAll(['title', 'imageUrl', 'palette', 'styleTags', 'createdByUid', 'createdAt'])
+        && d.keys().hasOnly(['title', 'imageUrl', 'palette', 'styleTags', 'notes', 'createdByUid', 'createdAt'])
+        && d.title is string && d.title.size() >= 1 && d.title.size() <= 120
+        && d.imageUrl is string && d.imageUrl.size() >= 1 && d.imageUrl.size() <= 300000
+        && d.palette is list && d.palette.size() <= 6
+        && (d.palette.size() == 0 || (d.palette[0] is string && d.palette[0].size() <= 16))
+        && d.styleTags is list && d.styleTags.size() <= 10
+        && (d.styleTags.size() == 0 || (d.styleTags[0] is string && d.styleTags[0].size() <= 40))
+        && (!('notes' in d) || (d.notes is string && d.notes.size() <= 600))
+        && d.createdByUid is string && d.createdByUid.size() >= 1 && d.createdByUid.size() <= 128;
+    }
+
+    function isValidQuote(d) {
+      return d.keys().hasAll([
+          'vendorName', 'category', 'sourceType', 'baseFee',
+          'tablesLinensIncluded', 'tablesLinensEstValue',
+          'barGlasswareIncluded', 'barGlasswareEstValue',
+          'staffingSetupIncluded', 'staffingSetupEstValue',
+          'taxesServiceFees', 'trueAllInCost', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && d.keys().hasOnly([
+          'vendorName', 'category', 'sourceType', 'baseFee',
+          'tablesLinensIncluded', 'tablesLinensEstValue',
+          'barGlasswareIncluded', 'barGlasswareEstValue',
+          'staffingSetupIncluded', 'staffingSetupEstValue',
+          'taxesServiceFees', 'trueAllInCost', 'notes', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && d.vendorName is string && d.vendorName.size() >= 1 && d.vendorName.size() <= 120
+        && d.category is string && d.category.size() >= 1 && d.category.size() <= 80
+        && d.sourceType in ['text', 'pdf', 'email']
+        && d.baseFee is number && d.baseFee >= 0 && d.baseFee <= 5000000
+        && d.tablesLinensIncluded is bool
+        && d.tablesLinensEstValue is number && d.tablesLinensEstValue >= 0 && d.tablesLinensEstValue <= 500000
+        && d.barGlasswareIncluded is bool
+        && d.barGlasswareEstValue is number && d.barGlasswareEstValue >= 0 && d.barGlasswareEstValue <= 500000
+        && d.staffingSetupIncluded is bool
+        && d.staffingSetupEstValue is number && d.staffingSetupEstValue >= 0 && d.staffingSetupEstValue <= 500000
+        && d.taxesServiceFees is number && d.taxesServiceFees >= 0 && d.taxesServiceFees <= 1000000
+        && d.trueAllInCost is number && d.trueAllInCost >= 0 && d.trueAllInCost <= 10000000
+        && (!('notes' in d) || (d.notes is string && d.notes.size() <= 1200))
+        && d.createdByUid is string && d.createdByUid.size() >= 1 && d.createdByUid.size() <= 128
+        && d.updatedAt == request.time;
+    }
+
+    function isValidVendor(d) {
+      return d.keys().hasAll(['name', 'category', 'location', 'status', 'estimatedPrice', 'createdByUid', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['name', 'category', 'location', 'contactEmail', 'websiteUrl', 'status', 'estimatedPrice', 'notes', 'createdByUid', 'createdAt', 'updatedAt'])
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 140
+        && d.category is string && d.category.size() >= 1 && d.category.size() <= 80
+        && d.location is string && d.location.size() >= 1 && d.location.size() <= 140
+        && (!('contactEmail' in d) || (d.contactEmail is string && d.contactEmail.size() <= 160))
+        && (!('websiteUrl' in d) || (d.websiteUrl is string && d.websiteUrl.size() <= 500))
+        && d.status in ['Researching', 'Contacted', 'Quoted', 'Booked']
+        && d.estimatedPrice is number && d.estimatedPrice >= 0 && d.estimatedPrice <= 5000000
+        && (!('notes' in d) || (d.notes is string && d.notes.size() <= 1200))
+        && d.createdByUid is string && d.createdByUid.size() >= 1 && d.createdByUid.size() <= 128
+        && d.updatedAt == request.time;
+    }
+
+    function isValidBudgetItem(d) {
+      return d.keys().hasAll(['category', 'vendorName', 'targetBudget', 'quotedAmount', 'actualCost', 'paidAmount', 'paymentStatus', 'createdByUid', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['category', 'vendorName', 'targetBudget', 'quotedAmount', 'actualCost', 'paidAmount', 'dueDate', 'paymentStatus', 'notes', 'createdByUid', 'createdAt', 'updatedAt'])
+        && d.category is string && d.category.size() >= 1 && d.category.size() <= 80
+        && d.vendorName is string && d.vendorName.size() >= 1 && d.vendorName.size() <= 140
+        && d.targetBudget is number && d.targetBudget >= 0 && d.targetBudget <= 5000000
+        && d.quotedAmount is number && d.quotedAmount >= 0 && d.quotedAmount <= 5000000
+        && d.actualCost is number && d.actualCost >= 0 && d.actualCost <= 5000000
+        && d.paidAmount is number && d.paidAmount >= 0 && d.paidAmount <= 5000000
+        && (!('dueDate' in d) || (d.dueDate is string && d.dueDate.size() <= 40))
+        && d.paymentStatus in ['Unpaid', 'Deposit Paid', 'Paid in Full']
+        && (!('notes' in d) || (d.notes is string && d.notes.size() <= 600))
+        && d.createdByUid is string && d.createdByUid.size() >= 1 && d.createdByUid.size() <= 128
+        && d.updatedAt == request.time;
+    }
+
+    function isValidGuestBase(d) {
+      return d.keys().hasAll(['guestName', 'status', 'partyCount', 'mealChoice', 'dietaryNotes', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['guestName', 'email', 'status', 'partyCount', 'mealChoice', 'dietaryNotes', 'lastRemindedAt', 'createdAt', 'updatedAt'])
+        && d.guestName is string && d.guestName.size() >= 1 && d.guestName.size() <= 120
+        && (!('email' in d) || (d.email is string && d.email.size() <= 160))
+        && d.status in ['Invited', 'Confirmed', 'Declined', 'Pending']
+        && d.partyCount is int && d.partyCount >= 0 && d.partyCount <= 12
+        && d.mealChoice is string && d.mealChoice.size() <= 100
+        && d.dietaryNotes is string && d.dietaryNotes.size() <= 400
+        && (!('lastRemindedAt' in d) || (d.lastRemindedAt is string && d.lastRemindedAt.size() <= 60))
+        && d.updatedAt == request.time;
+    }
+
+    function isValidPublicRsvp(d) {
+      return isValidGuestBase(d)
+        && d.status in ['Confirmed', 'Declined']
+        && d.partyCount >= 1
+        && !('lastRemindedAt' in d)
+        && d.createdAt == request.time;
+    }
+
+    function isValidCollaborator(d) {
+      return d.keys().hasAll(['email', 'displayName', 'role', 'addedByUid', 'createdAt'])
+        && d.keys().hasOnly(['email', 'displayName', 'role', 'addedByUid', 'createdAt'])
+        && d.email is string && d.email.size() >= 3 && d.email.size() <= 160
+        && d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 100
+        && d.role in ['Owner', 'Family']
+        && d.addedByUid is string && d.addedByUid.size() >= 1 && d.addedByUid.size() <= 128;
+    }
+
+    function isValidEmailDraft(d) {
+      return d.keys().hasAll(['messageId', 'vendorEmail', 'vendorName', 'incomingSummary', 'draftSubject', 'draftBody', 'status', 'createdByUid', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['messageId', 'vendorEmail', 'vendorName', 'incomingSummary', 'draftSubject', 'draftBody', 'status', 'createdByUid', 'createdAt', 'updatedAt'])
+        && d.messageId is string && d.messageId.size() >= 1 && d.messageId.size() <= 128
+        && d.vendorEmail is string && d.vendorEmail.size() >= 3 && d.vendorEmail.size() <= 160
+        && d.vendorName is string && d.vendorName.size() >= 1 && d.vendorName.size() <= 140
+        && d.incomingSummary is string && d.incomingSummary.size() >= 1 && d.incomingSummary.size() <= 1000
+        && d.draftSubject is string && d.draftSubject.size() >= 1 && d.draftSubject.size() <= 200
+        && d.draftBody is string && d.draftBody.size() >= 1 && d.draftBody.size() <= 5000
+        && d.status in ['Draft', 'Sent']
+        && d.createdByUid is string && d.createdByUid.size() >= 1 && d.createdByUid.size() <= 128
+        && d.updatedAt == request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // Public wedding website config (only 'main' readable publicly; writable by approved family)
+    match /weddings/{weddingId} {
+      allow get: if isValidId(weddingId) && weddingId == 'main';
+      allow list: if isApprovedFamily();
+      allow create: if isValidId(weddingId)
+        && weddingId == 'main'
+        && isValidWeddingConfig(incoming())
+        && isApprovedFamily();
+      allow update: if isValidId(weddingId)
+        && weddingId == 'main'
+        && isValidWeddingConfig(incoming())
+        && isApprovedFamily();
+      allow delete: if false;
+    }
+
+    // Vision & Mood Board (approved family only)
+    match /visionBoard/{itemId} {
+      allow get: if isValidId(itemId) && isApprovedFamily();
+      allow list: if isApprovedFamily();
+      allow create: if isValidId(itemId)
+        && isValidVisionItem(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && isApprovedFamily();
+      allow update: if isValidId(itemId)
+        && isValidVisionItem(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'palette', 'styleTags', 'notes'])
+        && isApprovedFamily();
+      allow delete: if isValidId(itemId) && isApprovedFamily();
+    }
+
+    // Normalized Vendor Quotes (approved family only)
+    match /quotes/{quoteId} {
+      allow get: if isValidId(quoteId) && isApprovedFamily();
+      allow list: if isApprovedFamily();
+      allow create: if isValidId(quoteId)
+        && isValidQuote(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && isApprovedFamily();
+      allow update: if isValidId(quoteId)
+        && isValidQuote(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'vendorName', 'category', 'baseFee',
+          'tablesLinensIncluded', 'tablesLinensEstValue',
+          'barGlasswareIncluded', 'barGlasswareEstValue',
+          'staffingSetupIncluded', 'staffingSetupEstValue',
+          'taxesServiceFees', 'trueAllInCost', 'notes', 'updatedAt'
+        ])
+        && isApprovedFamily();
+      allow delete: if isValidId(quoteId) && isApprovedFamily();
+    }
+
+    // Vendor Pipeline (approved family only)
+    match /vendors/{vendorId} {
+      allow get: if isValidId(vendorId) && isApprovedFamily();
+      allow list: if isApprovedFamily();
+      allow create: if isValidId(vendorId)
+        && isValidVendor(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && isApprovedFamily();
+      allow update: if isValidId(vendorId)
+        && isValidVendor(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'category', 'location', 'contactEmail', 'websiteUrl', 'status', 'estimatedPrice', 'notes', 'updatedAt'
+        ])
+        && isApprovedFamily();
+      allow delete: if isValidId(vendorId) && isApprovedFamily();
+    }
+
+    // Budget & Payments (approved family only)
+    match /budgetItems/{itemId} {
+      allow get: if isValidId(itemId) && isApprovedFamily();
+      allow list: if isApprovedFamily();
+      allow create: if isValidId(itemId)
+        && isValidBudgetItem(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && isApprovedFamily();
+      allow update: if isValidId(itemId)
+        && isValidBudgetItem(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'category', 'vendorName', 'targetBudget', 'quotedAmount', 'actualCost', 'paidAmount', 'dueDate', 'paymentStatus', 'notes', 'updatedAt'
+        ])
+        && isApprovedFamily();
+      allow delete: if isValidId(itemId) && isApprovedFamily();
+    }
+
+    // Guest Roster & Public RSVP (strict PII isolation: public can ONLY create a valid RSVP, never read/list)
+    match /guests/{guestId} {
+      allow get: if isValidId(guestId) && isApprovedFamily();
+      allow list: if isApprovedFamily();
+      allow create: if isValidId(guestId) && (
+        isValidPublicRsvp(incoming()) ||
+        (isValidGuestBase(incoming()) && incoming().createdAt == request.time && isApprovedFamily())
+      );
+      allow update: if isValidId(guestId)
+        && isValidGuestBase(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'guestName', 'email', 'status', 'partyCount', 'mealChoice', 'dietaryNotes', 'lastRemindedAt', 'updatedAt'
+        ])
+        && isApprovedFamily();
+      allow delete: if isValidId(guestId) && isApprovedFamily();
+    }
+
+    // Family Collaborator Allowlist (read by verified signed-in user for self-check or approved family; write by approved family/owner)
+    match /collaborators/{collabId} {
+      allow get: if isValidId(collabId) && (
+        isApprovedFamily() || (hasVerifiedEmail() && collabId == normalizedEmailKey())
+      );
+      allow list: if isApprovedFamily();
+      allow create: if isValidId(collabId)
+        && isValidCollaborator(incoming())
+        && incoming().addedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && isApprovedFamily();
+      allow update: if isValidId(collabId)
+        && isValidCollaborator(incoming())
+        && incoming().addedByUid == existing().addedByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role'])
+        && isOwner();
+      allow delete: if isValidId(collabId) && isApprovedFamily() && collabId != 'sanjchandru1508_gmail_com';
+    }
+
+    // Gmail AI Drafts (approved family only)
+    match /emailDrafts/{draftId} {
+      allow get: if isValidId(draftId) && isApprovedFamily();
+      allow list: if isApprovedFamily();
+      allow create: if isValidId(draftId)
+        && isValidEmailDraft(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && isApprovedFamily();
+      allow update: if isValidId(draftId)
+        && isValidEmailDraft(incoming())
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['draftSubject', 'draftBody', 'status', 'updatedAt'])
+        && isApprovedFamily();
+      allow delete: if isValidId(draftId) && isApprovedFamily();
+    }
+  }
+}

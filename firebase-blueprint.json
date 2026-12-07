@@ -1,0 +1,250 @@
+{
+  "entities": {
+    "WeddingConfig": {
+      "title": "WeddingConfig",
+      "description": "Public wedding website details, event schedule, venue/travel logistics, target budget, and published Vision Board theme.",
+      "type": "object",
+      "properties": {
+        "coupleNames": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "weddingDate": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "dateDisplay": { "type": "string", "minLength": 4, "maxLength": 80 },
+        "locationDisplay": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "headline": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "storyIntro": { "type": "string", "minLength": 0, "maxLength": 2000 },
+        "venueName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "venueAddress": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "venueNotes": { "type": "string", "minLength": 0, "maxLength": 1200 },
+        "travelInfo": { "type": "string", "minLength": 0, "maxLength": 2000 },
+        "dressCode": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "targetTotalBudget": { "type": "number" },
+        "publishTheme": { "type": "boolean" },
+        "activePalette": {
+          "type": "object",
+          "description": "Published or default palette colors"
+        },
+        "themeKeywords": {
+          "type": "array",
+          "description": "Up to 8 editorial style tags"
+        },
+        "scheduleItems": {
+          "type": "array",
+          "description": "Up to 12 weekend schedule events"
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "coupleNames",
+        "weddingDate",
+        "dateDisplay",
+        "locationDisplay",
+        "headline",
+        "venueName",
+        "venueAddress",
+        "targetTotalBudget",
+        "publishTheme",
+        "activePalette",
+        "themeKeywords",
+        "scheduleItems",
+        "updatedAt"
+      ]
+    },
+    "VisionBoardItem": {
+      "title": "VisionBoardItem",
+      "description": "Inspiration image and Gemini Vision extracted 5-color palette and style tags.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 300000 },
+        "palette": { "type": "array", "description": "5 hex color codes" },
+        "styleTags": { "type": "array", "description": "Style keywords" },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 600 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "imageUrl", "palette", "styleTags", "createdByUid", "createdAt"]
+    },
+    "VendorQuote": {
+      "title": "VendorQuote",
+      "description": "Normalized apples-to-apples vendor quote extracted via Gemini structured JSON output.",
+      "type": "object",
+      "properties": {
+        "vendorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "sourceType": { "type": "string", "enum": ["text", "pdf", "email"] },
+        "baseFee": { "type": "number" },
+        "tablesLinensIncluded": { "type": "boolean" },
+        "tablesLinensEstValue": { "type": "number" },
+        "barGlasswareIncluded": { "type": "boolean" },
+        "barGlasswareEstValue": { "type": "number" },
+        "staffingSetupIncluded": { "type": "boolean" },
+        "staffingSetupEstValue": { "type": "number" },
+        "taxesServiceFees": { "type": "number" },
+        "trueAllInCost": { "type": "number" },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 1200 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "vendorName",
+        "category",
+        "sourceType",
+        "baseFee",
+        "tablesLinensIncluded",
+        "tablesLinensEstValue",
+        "barGlasswareIncluded",
+        "barGlasswareEstValue",
+        "staffingSetupIncluded",
+        "staffingSetupEstValue",
+        "taxesServiceFees",
+        "trueAllInCost",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Vendor": {
+      "title": "Vendor",
+      "description": "Vendor in the planning pipeline, including suppliers saved from Gemini Search grounding.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "location": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "contactEmail": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "websiteUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "status": { "type": "string", "enum": ["Researching", "Contacted", "Quoted", "Booked"] },
+        "estimatedPrice": { "type": "number" },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 1200 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "location", "status", "estimatedPrice", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "BudgetItem": {
+      "title": "BudgetItem",
+      "description": "Budget line item tracking target, quoted, actual, paid, remaining balance, variance, and due date.",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "vendorName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "targetBudget": { "type": "number" },
+        "quotedAmount": { "type": "number" },
+        "actualCost": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "dueDate": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "paymentStatus": { "type": "string", "enum": ["Unpaid", "Deposit Paid", "Paid in Full"] },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 600 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "category",
+        "vendorName",
+        "targetBudget",
+        "quotedAmount",
+        "actualCost",
+        "paidAmount",
+        "paymentStatus",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Guest": {
+      "title": "Guest",
+      "description": "Wedding guest roster and RSVP record.",
+      "type": "object",
+      "properties": {
+        "guestName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "status": { "type": "string", "enum": ["Invited", "Confirmed", "Declined", "Pending"] },
+        "partyCount": { "type": "integer" },
+        "mealChoice": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "dietaryNotes": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "lastRemindedAt": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["guestName", "status", "partyCount", "mealChoice", "dietaryNotes", "createdAt", "updatedAt"]
+    },
+    "Collaborator": {
+      "title": "Collaborator",
+      "description": "Approved family collaborator email for Planner Dashboard access.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["Owner", "Family"] },
+        "addedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "role", "addedByUid", "createdAt"]
+    },
+    "EmailDraftRecord": {
+      "title": "EmailDraftRecord",
+      "description": "Stored AI-generated vendor reply draft and send status.",
+      "type": "object",
+      "properties": {
+        "messageId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "vendorEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "vendorName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "incomingSummary": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "draftSubject": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "draftBody": { "type": "string", "minLength": 1, "maxLength": 5000 },
+        "status": { "type": "string", "enum": ["Draft", "Sent"] },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "messageId",
+        "vendorEmail",
+        "vendorName",
+        "incomingSummary",
+        "draftSubject",
+        "draftBody",
+        "status",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/weddings/{weddingId}": {
+      "schema": { "$ref": "#/entities/WeddingConfig" },
+      "description": "Public wedding website configuration and active published palette."
+    },
+    "/visionBoard/{itemId}": {
+      "schema": { "$ref": "#/entities/VisionBoardItem" },
+      "description": "Mood board inspiration images, palettes, and style tags."
+    },
+    "/quotes/{quoteId}": {
+      "schema": { "$ref": "#/entities/VendorQuote" },
+      "description": "Apples-to-apples normalized vendor quotes."
+    },
+    "/vendors/{vendorId}": {
+      "schema": { "$ref": "#/entities/Vendor" },
+      "description": "Vendor pipeline entries."
+    },
+    "/budgetItems/{itemId}": {
+      "schema": { "$ref": "#/entities/BudgetItem" },
+      "description": "Budget and payment tracker rows."
+    },
+    "/guests/{guestId}": {
+      "schema": { "$ref": "#/entities/Guest" },
+      "description": "Wedding guest roster and public RSVP submissions."
+    },
+    "/collaborators/{collabId}": {
+      "schema": { "$ref": "#/entities/Collaborator" },
+      "description": "Approved family collaborator email allowlist."
+    },
+    "/emailDrafts/{draftId}": {
+      "schema": { "$ref": "#/entities/EmailDraftRecord" },
+      "description": "AI-generated vendor reply drafts."
+    }
+  }
+}

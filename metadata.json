@@ -1,0 +1,6 @@
+{
+  "name": "Atelier Vows",
+  "description": "Warm editorial wedding website and offline-ready family wedding planner with Gemini Vision theme extraction, vendor quote comparison, supplier search, Gmail drafts, budget tracking, and RSVP management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
